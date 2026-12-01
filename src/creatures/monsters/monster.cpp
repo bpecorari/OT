@@ -1496,6 +1496,61 @@ bool Monster::selectTarget(const std::shared_ptr<Creature> &creature, bool monst
 	return setFollowCreature(creature);
 }
 
+void Monster::setScriptedWalk(bool enabled) {
+	if (scriptedWalk == enabled) {
+		return;
+	}
+	scriptedWalk = enabled;
+	listWalkDir.clear();
+	if (enabled) {
+		// drop any follow path the engine is still computing for us
+		supersedeFollowPathCompute();
+		hasFollowPath = false;
+		randomStepping = false;
+	} else {
+		// hand control back to the engine: recompute the follow path
+		forceUpdateFollowPath = true;
+		hasFollowPath = getFollowCreature() != nullptr;
+	}
+}
+
+bool Monster::walkScripted(const std::vector<Direction> &dirsInWalkOrder) {
+	if (!scriptedWalk || isRemoved() || getHealth() <= 0) {
+		return false;
+	}
+	// the walk queue is consumed from the back (see Creature::getNextStep)
+	std::vector<Direction> queue(dirsInWalkOrder.rbegin(), dirsInWalkOrder.rend());
+	startAutoWalk(queue);
+	return !listWalkDir.empty();
+}
+
+size_t Monster::walkScriptedTo(const Position &target, int32_t minDist, int32_t maxDist, int32_t maxSearchDist) {
+	if (!scriptedWalk || isRemoved() || getHealth() <= 0) {
+		return 0;
+	}
+	std::vector<Direction> path;
+	FindPathParams fpp;
+	fpp.minTargetDist = minDist;
+	fpp.maxTargetDist = maxDist;
+	fpp.fullPathSearch = true;
+	fpp.clearSight = false;
+	fpp.maxSearchDist = maxSearchDist;
+	if (!getPathTo(target, path, fpp) || path.empty()) {
+		return 0;
+	}
+	// getPathTo already returns the queue order (first step at the back)
+	startAutoWalk(path);
+	return listWalkDir.size();
+}
+
+void Monster::stopScriptedWalk() {
+	listWalkDir.clear();
+}
+
+size_t Monster::getScriptedWalkSteps() const {
+	return listWalkDir.size();
+}
+
 void Monster::setIdle(bool idle) {
 	if (isRemoved() || getHealth() <= 0) {
 		return;
@@ -2445,6 +2500,15 @@ bool Monster::getNextStep(Direction &nextDirection, uint32_t &flags) {
 		// we dont have anyone watching might aswell stop walking
 		eventWalk = 0;
 		return false;
+	}
+
+	// Scripted walk (Arsenal AI): only the script queue moves this monster.
+	if (scriptedWalk) {
+		const bool stepped = Creature::getNextStep(nextDirection, flags);
+		if (stepped) {
+			flags |= FLAG_PATHFINDING;
+		}
+		return stepped;
 	}
 
 	bool result = false;
@@ -3722,6 +3786,10 @@ void Monster::completeFollowPathCompute(uint64_t generation, std::shared_ptr<con
 	activeFollowPathComputeGeneration = 0;
 	followPathComputeSuperseded = false;
 	pendingFollowPathCompute.reset();
+	if (scriptedWalk) {
+		hasFollowPath = false;
+		return;
+	}
 	hasFollowPath = result.found();
 	startAutoWalk(result.directions);
 	if (request.executeOnFollow) {
@@ -3756,6 +3824,9 @@ void Monster::rejectFollowPathCompute(uint64_t generation) {
 	followPathComputeSuperseded = false;
 	pendingFollowPathCompute.reset();
 	hasFollowPath = false;
+	if (scriptedWalk) {
+		return;
+	}
 	startAutoWalk({});
 	if (request.executeOnFollow && followCreature && followCreature->getID() == request.targetId) {
 		onFollowCreatureComplete(followCreature);

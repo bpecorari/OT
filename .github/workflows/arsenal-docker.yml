@@ -1,0 +1,80 @@
+---
+# Arsenal: builds the Canary x86 Docker image with the scripted walk patch
+# (monster:setScriptedWalk / walkScripted / walkScriptedTo) and publishes it to
+# ghcr.io/<owner>/<repo>:arsenal. Runs on every push to the "arsenal" branch,
+# or by hand (Actions -> Arsenal Docker -> Run workflow).
+name: Arsenal Docker
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arsenal
+    paths:
+      - "src/**"
+      - "cmake/**"
+      - "docker/**"
+      - "vcpkg.json"
+      - "vcpkg-configuration.json"
+      - "vcpkg-registry/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - ".github/workflows/arsenal-docker.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: arsenal-docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and push arsenal image
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+
+      - name: Lowercase image name
+        id: names
+        run: |
+          echo "repo=${REPO,,}" >> "$GITHUB_OUTPUT"
+          echo "owner=${OWNER,,}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        env:
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile.x86
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            VCPKG_FEED_URL=https://nuget.pkg.github.com/${{ steps.names.outputs.owner }}/index.json
+            VCPKG_FEED_USERNAME=${{ github.repository_owner }}
+            VCPKG_BINARY_CACHE_MODE=readwrite
+          secrets: |
+            github_token=${{ github.token }}
+          tags: |
+            ghcr.io/${{ steps.names.outputs.repo }}:arsenal
+            ghcr.io/${{ steps.names.outputs.repo }}:arsenal-${{ steps.names.outputs.short_sha }}
+          cache-from: type=gha,scope=arsenal
+          cache-to: type=gha,scope=arsenal,mode=max,ignore-error=true

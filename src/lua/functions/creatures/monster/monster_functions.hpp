@@ -31,6 +31,14 @@ private:
 	static int luaMonsterIsIdle(lua_State* L);
 	static int luaMonsterSetIdle(lua_State* L);
 
+	// Arsenal AI: scripted walk mode
+	static int luaMonsterSetScriptedWalk(lua_State* L);
+	static int luaMonsterIsScriptedWalk(lua_State* L);
+	static int luaMonsterWalkScripted(lua_State* L);
+	static int luaMonsterWalkScriptedTo(lua_State* L);
+	static int luaMonsterStopScriptedWalk(lua_State* L);
+	static int luaMonsterGetScriptedWalkSteps(lua_State* L);
+
 	static int luaMonsterIsTarget(lua_State* L);
 	static int luaMonsterIsOpponent(lua_State* L);
 	static int luaMonsterIsFriend(lua_State* L);

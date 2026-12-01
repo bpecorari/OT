@@ -29,6 +29,12 @@ void MonsterFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Monster", "isInSpawnRange", MonsterFunctions::luaMonsterIsInSpawnRange);
 	Lua::registerMethod(L, "Monster", "isIdle", MonsterFunctions::luaMonsterIsIdle);
 	Lua::registerMethod(L, "Monster", "setIdle", MonsterFunctions::luaMonsterSetIdle);
+	Lua::registerMethod(L, "Monster", "setScriptedWalk", MonsterFunctions::luaMonsterSetScriptedWalk);
+	Lua::registerMethod(L, "Monster", "isScriptedWalk", MonsterFunctions::luaMonsterIsScriptedWalk);
+	Lua::registerMethod(L, "Monster", "walkScripted", MonsterFunctions::luaMonsterWalkScripted);
+	Lua::registerMethod(L, "Monster", "walkScriptedTo", MonsterFunctions::luaMonsterWalkScriptedTo);
+	Lua::registerMethod(L, "Monster", "stopScriptedWalk", MonsterFunctions::luaMonsterStopScriptedWalk);
+	Lua::registerMethod(L, "Monster", "getScriptedWalkSteps", MonsterFunctions::luaMonsterGetScriptedWalkSteps);
 	Lua::registerMethod(L, "Monster", "isTarget", MonsterFunctions::luaMonsterIsTarget);
 	Lua::registerMethod(L, "Monster", "isOpponent", MonsterFunctions::luaMonsterIsOpponent);
 	Lua::registerMethod(L, "Monster", "isFriend", MonsterFunctions::luaMonsterIsFriend);
@@ -227,6 +233,90 @@ int MonsterFunctions::luaMonsterSetIdle(lua_State* L) {
 
 	monster->setIdle(Lua::getBoolean(L, 2));
 	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+int MonsterFunctions::luaMonsterSetScriptedWalk(lua_State* L) {
+	// monster:setScriptedWalk(enabled)
+	const auto &monster = Lua::getUserdataShared<Monster>(L, 1, "Monster");
+	if (!monster) {
+		lua_pushnil(L);
+		return 1;
+	}
+	monster->setScriptedWalk(Lua::getBoolean(L, 2));
+	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+int MonsterFunctions::luaMonsterIsScriptedWalk(lua_State* L) {
+	// monster:isScriptedWalk()
+	const auto &monster = Lua::getUserdataShared<Monster>(L, 1, "Monster");
+	if (!monster) {
+		lua_pushnil(L);
+		return 1;
+	}
+	Lua::pushBoolean(L, monster->isScriptedWalk());
+	return 1;
+}
+
+int MonsterFunctions::luaMonsterWalkScripted(lua_State* L) {
+	// monster:walkScripted({dir1, dir2, ...}) -- walk order: dir1 is the first step
+	const auto &monster = Lua::getUserdataShared<Monster>(L, 1, "Monster");
+	if (!monster || !lua_istable(L, 2)) {
+		lua_pushnil(L);
+		return 1;
+	}
+	std::vector<Direction> dirs;
+	const auto count = lua_objlen(L, 2);
+	dirs.reserve(count);
+	for (size_t i = 1; i <= count; ++i) {
+		lua_rawgeti(L, 2, static_cast<int>(i));
+		const auto value = Lua::getNumber<int32_t>(L, -1);
+		lua_pop(L, 1);
+		if (value < DIRECTION_NORTH || value > DIRECTION_LAST) {
+			break;
+		}
+		dirs.emplace_back(static_cast<Direction>(value));
+	}
+	Lua::pushBoolean(L, monster->walkScripted(dirs));
+	return 1;
+}
+
+int MonsterFunctions::luaMonsterWalkScriptedTo(lua_State* L) {
+	// monster:walkScriptedTo(position[, minDist = 0[, maxDist = 0[, maxSearchDist = 30]]]) -- returns steps (0 = no path)
+	const auto &monster = Lua::getUserdataShared<Monster>(L, 1, "Monster");
+	if (!monster) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const Position &position = Lua::getPosition(L, 2);
+	const auto minDist = Lua::getNumber<int32_t>(L, 3, 0);
+	const auto maxDist = Lua::getNumber<int32_t>(L, 4, 0);
+	const auto maxSearchDist = Lua::getNumber<int32_t>(L, 5, 30);
+	lua_pushnumber(L, static_cast<lua_Number>(monster->walkScriptedTo(position, minDist, maxDist, maxSearchDist)));
+	return 1;
+}
+
+int MonsterFunctions::luaMonsterStopScriptedWalk(lua_State* L) {
+	// monster:stopScriptedWalk()
+	const auto &monster = Lua::getUserdataShared<Monster>(L, 1, "Monster");
+	if (!monster) {
+		lua_pushnil(L);
+		return 1;
+	}
+	monster->stopScriptedWalk();
+	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+int MonsterFunctions::luaMonsterGetScriptedWalkSteps(lua_State* L) {
+	// monster:getScriptedWalkSteps() -- steps left in the scripted queue
+	const auto &monster = Lua::getUserdataShared<Monster>(L, 1, "Monster");
+	if (!monster) {
+		lua_pushnil(L);
+		return 1;
+	}
+	lua_pushnumber(L, static_cast<lua_Number>(monster->getScriptedWalkSteps()));
 	return 1;
 }
 

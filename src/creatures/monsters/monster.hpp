@@ -247,6 +247,25 @@ public:
 	bool isTarget(const std::shared_ptr<Creature> &creature);
 	bool isFleeing() const;
 
+	/**
+	 * @brief Scripted walk mode (Arsenal AI).
+	 *
+	 * While enabled, the engine never chooses steps for this monster on its own:
+	 * no follow path, no target "dance" and no random step. It only walks the
+	 * queue given by scripts (walkScripted / walkScriptedTo), at the monster's
+	 * normal step speed. Attacks and spells keep working as usual.
+	 */
+	bool isScriptedWalk() const {
+		return scriptedWalk;
+	}
+	void setScriptedWalk(bool enabled);
+	/// Replaces the walk queue. @p dirsInWalkOrder: first element = first step.
+	bool walkScripted(const std::vector<Direction> &dirsInWalkOrder);
+	/// Pathfinds to @p target (min/max distance) and walks there. Returns the number of steps (0 = no path).
+	size_t walkScriptedTo(const Position &target, int32_t minDist, int32_t maxDist, int32_t maxSearchDist);
+	void stopScriptedWalk();
+	size_t getScriptedWalkSteps() const;
+
 	void setFatalHoldDuration(int32_t value);
 
 	bool getDistanceStep(const Position &targetPos, Direction &direction, bool flee = false);
@@ -453,6 +472,7 @@ private:
 	bool canFlee = false;
 	bool isWalkingBack = false;
 	bool isIdle = true;
+	bool scriptedWalk = false;
 	bool extraMeleeAttack = false;
 	bool randomStepping = false;
 	bool ignoreFieldDamage = false;

@@ -247,6 +247,11 @@ void Creature::onCreatureWalk() {
 						player->sendCancelWalk();
 					}
 
+					// scripted walk: a blocked step invalidates the rest of the queue (the script replans)
+					if (const auto &scriptedMonster = getMonster(); scriptedMonster && scriptedMonster->isScriptedWalk()) {
+						listWalkDir.clear();
+					}
+
 					forceUpdateFollowPath = true;
 				}
 			} else {
@@ -1064,6 +1069,12 @@ void Creature::goToFollowCreature() {
 
 	const auto &monster = getMonster();
 
+	// Scripted walk (Arsenal AI): the script owns the walk queue
+	if (monster && monster->isScriptedWalk()) {
+		monster->supersedeFollowPathCompute();
+		return;
+	}
+
 	if (isSummon() && !monster->isFamiliar() && !canFollowMaster()) {
 		monster->supersedeFollowPathCompute();
 		listWalkDir.clear();
@@ -1147,12 +1158,13 @@ bool Creature::setFollowCreature(const std::shared_ptr<Creature> &creature) {
 			return false;
 		}
 
-		if (!listWalkDir.empty()) {
+		const auto &selfMonster = getMonster();
+		if (!listWalkDir.empty() && !(selfMonster && selfMonster->isScriptedWalk())) {
 			listWalkDir.clear();
 			onWalkAborted();
 		}
 
-		hasFollowPath = true;
+		hasFollowPath = !(selfMonster && selfMonster->isScriptedWalk());
 		forceUpdateFollowPath = false;
 		m_followCreature = creature;
 		isUpdatingPath = true;
