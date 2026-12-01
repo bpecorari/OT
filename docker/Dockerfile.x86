@@ -2,6 +2,9 @@
 
 # Stage 1: Download all dependencies
 FROM ubuntu:24.04 AS dependencies
+# arsenal: optional apt mirror (GitHub runners sometimes cannot reach archive.ubuntu.com:80)
+ARG APT_MIRROR=
+RUN if [ -n "${APT_MIRROR}" ]; then sed -i "s|http://archive.ubuntu.com/ubuntu|${APT_MIRROR}|g; s|http://security.ubuntu.com/ubuntu|${APT_MIRROR}|g" /etc/apt/sources.list.d/ubuntu.sources; fi
 
 ARG DEBIAN_FRONTEND=noninteractive
 ENV DEBIAN_FRONTEND=${DEBIAN_FRONTEND}
@@ -105,6 +108,8 @@ RUN export VCPKG_ROOT=/opt/vcpkg/ && \
 
 # Stage 3: load data and execute
 FROM ubuntu:24.04
+ARG APT_MIRROR=
+RUN if [ -n "${APT_MIRROR}" ]; then sed -i "s|http://archive.ubuntu.com/ubuntu|${APT_MIRROR}|g; s|http://security.ubuntu.com/ubuntu|${APT_MIRROR}|g" /etc/apt/sources.list.d/ubuntu.sources; fi
 ARG DEBIAN_FRONTEND=noninteractive
 ENV DEBIAN_FRONTEND=${DEBIAN_FRONTEND}
 ENV TZ=Etc/UTC

@@ -68,6 +68,7 @@ jobs:
           platforms: linux/amd64
           push: true
           build-args: |
+            APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu
             VCPKG_FEED_URL=https://nuget.pkg.github.com/${{ steps.names.outputs.owner }}/index.json
             VCPKG_FEED_USERNAME=${{ github.repository_owner }}
             VCPKG_BINARY_CACHE_MODE=readwrite
