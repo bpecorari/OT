@@ -16,11 +16,17 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 	apt-get update && apt-get install -y --no-install-recommends cmake git \
 	unzip build-essential ca-certificates curl zip unzip tar \
 	pkg-config ninja-build autoconf automake libtool libluajit-5.1-dev libluajit-5.1-common \
-	python3 mono-complete nuget tzdata \
+	python3 mono-complete tzdata \
 	&& ln -snf "/usr/share/zoneinfo/${TZ}" /etc/localtime \
 	&& echo "${TZ}" > /etc/timezone \
 	&& apt-get clean \
 	&& rm -rf /var/lib/apt/lists/*
+
+# Ubuntu 24.04 ships no nuget package; vcpkg runs with VCPKG_FORCE_SYSTEM_BINARIES
+# on arm64, so give it a system nuget (official nuget.exe on mono).
+RUN curl -fsSL -o /usr/local/lib/nuget.exe https://dist.nuget.org/win-x86-commandline/latest/nuget.exe \
+	&& printf '#!/bin/sh\nexec mono /usr/local/lib/nuget.exe "$@"\n' > /usr/local/bin/nuget \
+	&& chmod +x /usr/local/bin/nuget
 
 WORKDIR /opt
 COPY vcpkg.json /opt
