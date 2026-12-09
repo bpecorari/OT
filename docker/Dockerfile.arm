@@ -23,10 +23,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 	&& rm -rf /var/lib/apt/lists/*
 
 # Ubuntu 24.04 ships no nuget package; vcpkg runs with VCPKG_FORCE_SYSTEM_BINARIES
-# on arm64, so give it a system nuget (official nuget.exe on mono).
-RUN curl -fsSL -o /usr/local/lib/nuget.exe https://dist.nuget.org/win-x86-commandline/latest/nuget.exe \
-	&& printf '#!/bin/sh\nexec mono /usr/local/lib/nuget.exe "$@"\n' > /usr/local/bin/nuget \
-	&& chmod +x /usr/local/bin/nuget
+# on arm64 and invokes "mono <nuget on PATH>", so put the official nuget.exe there.
+RUN curl -fsSL -o /usr/local/bin/nuget https://dist.nuget.org/win-x86-commandline/latest/nuget.exe
 
 WORKDIR /opt
 COPY vcpkg.json /opt
@@ -82,6 +80,7 @@ RUN --mount=type=secret,id=github_token \
 # Stage 2: create build
 FROM dependencies AS build
 
+WORKDIR /srv
 COPY . /srv/
 # Copy the vcpkg_installed directory from dependencies stage
 COPY --from=dependencies /opt/vcpkg_installed /srv/vcpkg_installed
